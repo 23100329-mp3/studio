@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { type PCBuild, type PCTier, BUILDS } from "@/lib/pc-build-logic"
 import { ComponentInsight } from "./ComponentInsight"
+import { getPCComponentBatchInsights } from "@/ai/flows/pc-component-insight"
 import { Cpu, Monitor, Zap, HardDrive, Layout, Database, Sparkles } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -23,7 +24,34 @@ const ICON_MAP: Record<string, any> = {
 }
 
 export function BuildDisplay({ tier, budget }: BuildDisplayProps) {
-  if (tier === "Under Budget") {
+  const [insights, setInsights] = React.useState<Record<string, string>>({})
+  const [loading, setLoading] = React.useState(false)
+
+  const build = tier !== "Under Budget" ? BUILDS[tier] : null
+
+  React.useEffect(() => {
+    if (!build) return
+
+    let active = true
+    const fetchAllInsights = async () => {
+      setLoading(true)
+      try {
+        const result = await getPCComponentBatchInsights({ 
+          components: build.components.map(c => ({ name: c.name, type: c.type })) 
+        })
+        if (active) setInsights(result.insights)
+      } catch (error) {
+        // Silently handle error for UX, ComponentInsight handles empty states
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    fetchAllInsights()
+    return () => { active = false }
+  }, [tier, build])
+
+  if (tier === "Under Budget" || !build) {
     return (
       <Card className="shadow-lg border-2 border-dashed border-muted bg-white flex flex-col items-center justify-center p-12 text-center h-full">
         <div className="bg-muted rounded-full p-4 mb-4">
@@ -38,7 +66,6 @@ export function BuildDisplay({ tier, budget }: BuildDisplayProps) {
     )
   }
 
-  const build = BUILDS[tier]
   const tierColor = {
     "Entry-Level": "bg-blue-100 text-blue-700 border-blue-200",
     "Mid-Range": "bg-teal-100 text-teal-700 border-teal-200",
@@ -88,7 +115,10 @@ export function BuildDisplay({ tier, budget }: BuildDisplayProps) {
                       <div className="text-sm font-semibold">{comp.name}</div>
                     </div>
                   </div>
-                  <ComponentInsight name={comp.name} type={comp.type} />
+                  <ComponentInsight 
+                    insight={insights[comp.name]} 
+                    loading={loading} 
+                  />
                 </div>
               )
             })}

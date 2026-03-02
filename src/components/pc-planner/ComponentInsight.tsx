@@ -1,38 +1,15 @@
 "use client"
 
 import * as React from "react"
-import { getPCComponentInsight, type PCComponentInsightOutput } from "@/ai/flows/pc-component-insight"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Info } from "lucide-react"
 
 interface ComponentInsightProps {
-  name: string
-  type: string
+  insight?: string
+  loading: boolean
 }
 
-export function ComponentInsight({ name, type }: ComponentInsightProps) {
-  const [insight, setInsight] = React.useState<string | null>(null)
-  const [loading, setLoading] = React.useState(false)
-
-  React.useEffect(() => {
-    let active = true
-    const fetchInsight = async () => {
-      setLoading(true)
-      try {
-        const result = await getPCComponentInsight({ componentName: name, componentType: type })
-        if (active) setInsight(result.explanation)
-      } catch (error) {
-        console.error("Failed to fetch insight", error)
-        if (active) setInsight("Unable to generate insight at this time.")
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-
-    fetchInsight()
-    return () => { active = false }
-  }, [name, type])
-
+export function ComponentInsight({ insight, loading }: ComponentInsightProps) {
   if (loading) {
     return (
       <div className="space-y-2 mt-2">
@@ -41,6 +18,8 @@ export function ComponentInsight({ name, type }: ComponentInsightProps) {
       </div>
     )
   }
+
+  if (!insight) return null
 
   return (
     <div className="mt-2 flex gap-2 items-start text-xs text-muted-foreground leading-relaxed animate-in fade-in slide-in-from-top-1 duration-500">

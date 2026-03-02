@@ -1,51 +1,59 @@
 'use server';
 /**
  * @fileOverview This file provides a Genkit flow for generating clear and concise explanations
- * for individual PC components, detailing their purpose and common use-cases for non-technical users.
+ * for a list of PC components in a single batch request to optimize API quota usage.
  *
- * - getPCComponentInsight - A function that handles the generation of component explanations.
- * - PCComponentInsightInput - The input type for the getPCComponentInsight function.
- * - PCComponentInsightOutput - The return type for the getPCComponentInsight function.
+ * - getPCComponentBatchInsights - A function that handles the generation of multiple component explanations.
+ * - PCComponentBatchInsightInput - The input type for the getPCComponentBatchInsights function.
+ * - PCComponentBatchInsightOutput - The return type for the getPCComponentBatchInsights function.
  */
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-const PCComponentInsightInputSchema = z.object({
-  componentName: z.string().describe('The name of the PC component (e.g., "Ryzen 5 5600", "GTX 1660 Super").'),
-  componentType: z.string().describe('The type of the PC component (e.g., "CPU", "GPU", "RAM", "Storage", "Motherboard", "PSU").'),
+const ComponentSchema = z.object({
+  name: z.string().describe('The name of the PC component.'),
+  type: z.string().describe('The type of the PC component (e.g., "CPU", "GPU").'),
 });
-export type PCComponentInsightInput = z.infer<typeof PCComponentInsightInputSchema>;
 
-const PCComponentInsightOutputSchema = z.object({
-  explanation: z.string().describe('A clear, concise, and easy-to-understand explanation of the PC component, including its purpose and common use cases.'),
+const PCComponentBatchInsightInputSchema = z.object({
+  components: z.array(ComponentSchema).describe('The list of PC components to explain.'),
 });
-export type PCComponentInsightOutput = z.infer<typeof PCComponentInsightOutputSchema>;
+export type PCComponentBatchInsightInput = z.infer<typeof PCComponentBatchInsightInputSchema>;
 
-export async function getPCComponentInsight(input: PCComponentInsightInput): Promise<PCComponentInsightOutput> {
-  return pcComponentInsightFlow(input);
+const PCComponentBatchInsightOutputSchema = z.object({
+  insights: z.record(z.string(), z.string()).describe('A map of component names to their clear, concise explanations.'),
+});
+export type PCComponentBatchInsightOutput = z.infer<typeof PCComponentBatchInsightOutputSchema>;
+
+export async function getPCComponentBatchInsights(input: PCComponentBatchInsightInput): Promise<PCComponentBatchInsightOutput> {
+  return pcComponentBatchInsightFlow(input);
 }
 
-const pcComponentInsightPrompt = ai.definePrompt({
-  name: 'pcComponentInsightPrompt',
-  input: {schema: PCComponentInsightInputSchema},
-  output: {schema: PCComponentInsightOutputSchema},
-  prompt: `You are an expert PC builder explaining components to a non-technical user. Provide a clear, concise explanation for the following PC component, detailing its purpose and common use cases. Avoid technical jargon where possible and keep the explanation to 2-3 sentences.
+const pcComponentBatchInsightPrompt = ai.definePrompt({
+  name: 'pcComponentBatchInsightPrompt',
+  input: {schema: PCComponentBatchInsightInputSchema},
+  output: {schema: PCComponentBatchInsightOutputSchema},
+  prompt: `You are an expert PC builder explaining components to a non-technical user. 
+For each component in the provided list, provide a clear, concise, and easy-to-understand explanation of its purpose and common use cases. 
+Avoid technical jargon where possible and keep each explanation to 1-2 sentences.
 
-Component Type: {{{componentType}}}
-Component Name: {{{componentName}}}`,
+Components:
+{{#each components}}
+- {{type}}: {{name}}
+{{/each}}`,
 });
 
-const pcComponentInsightFlow = ai.defineFlow(
+const pcComponentBatchInsightFlow = ai.defineFlow(
   {
-    name: 'pcComponentInsightFlow',
-    inputSchema: PCComponentInsightInputSchema,
-    outputSchema: PCComponentInsightOutputSchema,
+    name: 'pcComponentBatchInsightFlow',
+    inputSchema: PCComponentBatchInsightInputSchema,
+    outputSchema: PCComponentBatchInsightOutputSchema,
   },
   async input => {
-    const {output} = await pcComponentInsightPrompt(input);
+    const {output} = await pcComponentBatchInsightPrompt(input);
     if (!output) {
-      throw new Error('Failed to generate PC component insight.');
+      throw new Error('Failed to generate PC component insights.');
     }
     return output;
   }
